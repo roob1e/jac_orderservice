@@ -3,10 +3,10 @@ services:
     image: postgres:17
     environment:
       POSTGRES_DB: orders
-      POSTGRES_USER: ${DB_USER:-orders}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-orders}
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders
     ports:
-      - '127.0.0.1:5434:5432'
+      - '5434:5432'
     volumes:
       - order-db-data:/var/lib/postgresql/data
     healthcheck:
