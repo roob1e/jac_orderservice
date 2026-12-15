@@ -1,17 +1,24 @@
 package com.innowise.orderservice.entity;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.MappedSuperclass;
+import lombok.Getter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
 
+@Getter
+@EntityListeners(AuditingEntityListener.class)
 @MappedSuperclass
-public abstract class BaseEntity extends AuditingEntityListener {
+public abstract class BaseEntity {
   @CreatedDate
-  Instant createdAt;
+  @Column(nullable = false, updatable = false)
+  private Instant createdAt;
 
   @LastModifiedDate
-  Instant updatedAt;
+  @Column(nullable = false)
+  private Instant updatedAt;
 }

@@ -8,10 +8,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 
+@Getter
 @Entity
 @Table(name = "items")
 @Builder
@@ -23,8 +26,10 @@ public class Item extends BaseEntity {
   private Long id;
 
   @Column(nullable = false)
+  @Setter
   private String name;
 
-  @Column(nullable = false)
+  @Column(nullable = false, precision = 19, scale = 2)
+  @Setter
   private BigDecimal price;
 }

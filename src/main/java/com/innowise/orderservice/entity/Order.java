@@ -9,16 +9,22 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
+@Getter
 @Entity
 @Table(name = "orders")
 @Builder
@@ -36,9 +42,11 @@ public class Order extends BaseEntity {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
+  @Setter
   private OrderStatus status;
 
-  @Column(nullable = false)
+  @Column(nullable = false, precision = 19, scale = 2)
+  @Setter
   private BigDecimal totalPrice;
 
   @Column(nullable = false)
@@ -46,5 +54,8 @@ public class Order extends BaseEntity {
   private boolean deleted = false;
 
   @OneToMany(mappedBy = "order", cascade = CascadeType.PERSIST)
-  private List<OrderItem> orderItems;
+  @OrderBy("id ASC")
+  @BatchSize(size = 50)
+  @Builder.Default
+  private List<OrderItem> orderItems = new ArrayList<>();
 }
