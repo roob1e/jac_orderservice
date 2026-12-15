@@ -3,9 +3,11 @@ package com.innowise.orderservice.controller;
 import com.innowise.orderservice.dto.OrderCreateRequest;
 import com.innowise.orderservice.dto.OrderResponse;
 import com.innowise.orderservice.dto.OrderUpdateRequest;
+import com.innowise.orderservice.dto.UserProfile;
 import com.innowise.orderservice.entity.OrderStatus;
 import com.innowise.orderservice.security.OrderCaller;
 import com.innowise.orderservice.service.OrderService;
+import com.innowise.orderservice.service.UserProfileService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -28,12 +30,16 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
 public class OrderController {
   private final OrderService orders;
+  private final UserProfileService profiles;
 
   @PostMapping
   public ResponseEntity<OrderResponse> create(@Valid @RequestBody OrderCreateRequest request,
@@ -49,7 +55,8 @@ public class OrderController {
   @GetMapping("/{id}")
   public OrderResponse findById(@PathVariable @Positive long id, JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
-    return orders.findById(id, caller.id(), caller.administrator());
+    OrderResponse order = orders.findById(id, caller.id(), caller.administrator());
+    return OrderResponse.withUser(order, profiles.find(order.userId(), caller, authentication.getToken().getTokenValue()));
   }
 
   @GetMapping
@@ -61,7 +68,7 @@ public class OrderController {
           JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
     Long userId = caller.administrator() ? null : caller.id();
-    return orders.findAll(userId, startDate, endDate, status, pageable);
+    return addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication);
   }
 
   @GetMapping("/user/{userId}")
@@ -74,7 +81,7 @@ public class OrderController {
           JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
     OrderService.checkOwnership(userId, caller.id(), caller.administrator());
-    return orders.findAll(userId, startDate, endDate, status, pageable);
+    return addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication);
   }
 
   @PutMapping("/{id}")
@@ -89,5 +96,13 @@ public class OrderController {
     OrderCaller caller = OrderCaller.from(authentication);
     orders.delete(id, caller.id(), caller.administrator());
     return ResponseEntity.noContent().build();
+  }
+
+  private Page<OrderResponse> addProfiles(Page<OrderResponse> page, OrderCaller caller,
+                                          JwtAuthenticationToken authentication) {
+    Map<Long, Optional<UserProfile>> loaded = new HashMap<>();
+    String token = authentication.getToken().getTokenValue();
+    return page.map(order -> OrderResponse.withUser(order, loaded.computeIfAbsent(order.userId(),
+            userId -> Optional.ofNullable(profiles.find(userId, caller, token))).orElse(null)));
   }
 }

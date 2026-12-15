@@ -14,6 +14,7 @@ public interface OrderMapper {
   ItemResponse toResponse(Item item);
 
   @Mapping(target = "items", source = "orderItems")
+  @Mapping(target = "user", ignore = true)
   OrderResponse toResponse(Order order);
 
   @Mapping(target = "itemId", source = "item.id")
