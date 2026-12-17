@@ -8,6 +8,8 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +54,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(properties = {
+        "resilience4j.circuitbreaker.instances.order-user-profile.minimum-number-of-calls=2",
+        "resilience4j.circuitbreaker.instances.order-user-profile.sliding-window-size=2"
+})
 @AutoConfigureMockMvc
 class OrderApiIntegrationTest {
   @Container
@@ -79,6 +84,9 @@ class OrderApiIntegrationTest {
 
   @Autowired
   private StringRedisTemplate redis;
+
+  @Autowired
+  private CircuitBreakerRegistry breakers;
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
@@ -111,6 +119,7 @@ class OrderApiIntegrationTest {
 
   @BeforeEach
   void cleanData() {
+    breakers.find("order-user-profile").ifPresent(CircuitBreaker::reset);
     wireMockAdmin().delete().uri("/requests").retrieve().toBodilessEntity();
     jdbc.execute("TRUNCATE order_items, orders, items RESTART IDENTITY");
     redis.delete(List.of("order-service:user-profile:41", "order-service:user-profile:90"));
@@ -226,6 +235,14 @@ class OrderApiIntegrationTest {
             .andExpect(jsonPath("$.user").isEmpty());
     assertThat(profileCalls()).isOne();
     assertThat(redis.hasKey("order-service:user-profile:90")).isFalse();
+
+    mvc.perform(get("/api/orders/{id}", id).with(user(90))).andExpect(status().isOk());
+    assertThat(breakers.circuitBreaker("order-user-profile").getState()).isEqualTo(CircuitBreaker.State.OPEN);
+    mvc.perform(get("/api/orders/{id}", id).with(user(90)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(id))
+            .andExpect(jsonPath("$.user").isEmpty());
+    assertThat(profileCalls()).isEqualTo(2);
   }
 
   @Test
