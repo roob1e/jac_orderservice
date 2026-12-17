@@ -83,14 +83,15 @@ class OrderHttpUnitTest {
   }
 
   @Test
-  void rejectsOrderCreationForAnotherUser() throws Exception {
+  void ignoresAnOwnerSuppliedInTheRequestBody() throws Exception {
+    when(orders.create(eq(41L), any())).thenReturn(order(41));
     mvc.perform(post("/api/orders").header(HttpHeaders.AUTHORIZATION, "Bearer regular-token")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {"userId":42,"items":[{"itemId":2,"quantity":1}]}
                             """))
-            .andExpect(status().isForbidden());
-    verifyNoInteractions(orders);
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.userId").value(41));
   }
 
   @Test

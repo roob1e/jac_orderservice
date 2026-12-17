@@ -3,7 +3,7 @@ package com.innowise.orderservice.security;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableMethodSecurity
 class SecurityConfig {
   @Bean
   SecurityFilterChain orderSecurity(HttpSecurity http) {
@@ -32,9 +33,7 @@ class SecurityConfig {
     return http.csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(requests -> requests
-                    .requestMatchers(HttpMethod.GET, "/api/items", "/api/items/**").hasAnyRole("USER", "ADMIN")
-                    .requestMatchers("/api/items", "/api/items/**").hasRole("ADMIN")
-                    .requestMatchers("/api/orders", "/api/orders/**").hasAnyRole("USER", "ADMIN")
+                    .requestMatchers("/api/items/**", "/api/orders/**").hasAnyRole("USER", "ADMIN")
                     .anyRequest().denyAll())
             .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();

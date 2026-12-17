@@ -105,7 +105,7 @@ class OrderServiceUnitTest {
   }
 
   private static OrderCreateRequest request(OrderLineRequest... items) {
-    return new OrderCreateRequest(null, List.of(items));
+    return new OrderCreateRequest(List.of(items));
   }
 
   private static Item item(String price) {

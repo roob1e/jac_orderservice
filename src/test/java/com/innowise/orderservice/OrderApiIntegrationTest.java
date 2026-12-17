@@ -185,9 +185,10 @@ class OrderApiIntegrationTest {
             .andExpect(status().isForbidden());
     mvc.perform(delete("/api/orders/{id}", id).with(user(42))).andExpect(status().isForbidden());
     mvc.perform(get("/api/orders/user/41").with(user(42))).andExpect(status().isForbidden());
-    mvc.perform(post("/api/orders").with(user(42)).contentType(MediaType.APPLICATION_JSON)
+    mvc.perform(get("/api/orders/user/41").with(user(41))).andExpect(status().isForbidden());
+    mvc.perform(post("/api/orders").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"userId\":41,\"items\":[{\"itemId\":%d,\"quantity\":1}]}".formatted(item)))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.userId").value(1));
     mvc.perform(get("/api/orders/{id}", id).with(ADMIN))
             .andExpect(status().isOk()).andExpect(jsonPath("$.user.id").value(41));
     mvc.perform(get("/api/orders").with(user(42)))

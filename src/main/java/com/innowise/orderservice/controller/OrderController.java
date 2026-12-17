@@ -17,6 +17,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @RestController
+@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
 public class OrderController {
@@ -45,9 +47,7 @@ public class OrderController {
   public ResponseEntity<OrderResponse> create(@Valid @RequestBody OrderCreateRequest request,
                                               JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
-    long userId = request.userId() == null ? caller.id() : request.userId();
-    OrderService.checkOwnership(userId, caller.id(), caller.administrator());
-    OrderResponse response = orders.create(userId, request);
+    OrderResponse response = orders.create(caller.id(), request);
     return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequestUri()
             .path("/{id}").buildAndExpand(response.id()).toUri()).body(response);
   }
@@ -71,6 +71,7 @@ public class OrderController {
     return addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication);
   }
 
+  @PreAuthorize("hasRole('ADMIN')")
   @GetMapping("/user/{userId}")
   public Page<OrderResponse> findForUser(
           @PathVariable @Positive long userId,
@@ -80,7 +81,6 @@ public class OrderController {
           @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
           JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
-    OrderService.checkOwnership(userId, caller.id(), caller.administrator());
     return addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication);
   }
 
