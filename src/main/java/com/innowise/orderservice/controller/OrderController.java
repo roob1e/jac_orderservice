@@ -53,14 +53,15 @@ public class OrderController {
   }
 
   @GetMapping("/{id}")
-  public OrderResponse findById(@PathVariable @Positive long id, JwtAuthenticationToken authentication) {
+  public ResponseEntity<OrderResponse> findById(@PathVariable @Positive long id, JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
     OrderResponse order = orders.findById(id, caller.id(), caller.administrator());
-    return OrderResponse.withUser(order, profiles.find(order.userId(), caller, authentication.getToken().getTokenValue()));
+    UserProfile profile = profiles.find(order.userId(), caller, authentication.getToken().getTokenValue());
+    return ResponseEntity.ok(OrderResponse.withUser(order, profile));
   }
 
   @GetMapping
-  public Page<OrderResponse> findAll(
+  public ResponseEntity<Page<OrderResponse>> findAll(
           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
           @RequestParam(required = false) OrderStatus status,
@@ -68,12 +69,12 @@ public class OrderController {
           JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
     Long userId = caller.administrator() ? null : caller.id();
-    return addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication);
+    return ResponseEntity.ok(addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication));
   }
 
   @PreAuthorize("hasRole('ADMIN')")
   @GetMapping("/user/{userId}")
-  public Page<OrderResponse> findForUser(
+  public ResponseEntity<Page<OrderResponse>> findForUser(
           @PathVariable @Positive long userId,
           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
@@ -81,14 +82,14 @@ public class OrderController {
           @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
           JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
-    return addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication);
+    return ResponseEntity.ok(addProfiles(orders.findAll(userId, startDate, endDate, status, pageable), caller, authentication));
   }
 
   @PutMapping("/{id}")
-  public OrderResponse update(@PathVariable @Positive long id, @Valid @RequestBody OrderUpdateRequest request,
+  public ResponseEntity<OrderResponse> update(@PathVariable @Positive long id, @Valid @RequestBody OrderUpdateRequest request,
                               JwtAuthenticationToken authentication) {
     OrderCaller caller = OrderCaller.from(authentication);
-    return orders.update(id, caller.id(), caller.administrator(), request);
+    return ResponseEntity.ok(orders.update(id, caller.id(), caller.administrator(), request));
   }
 
   @DeleteMapping("/{id}")

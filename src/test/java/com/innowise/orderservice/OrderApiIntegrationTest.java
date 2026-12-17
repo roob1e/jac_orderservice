@@ -236,7 +236,8 @@ class OrderApiIntegrationTest {
             .andExpect(status().isForbidden());
     mvc.perform(post("/api/items").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\":\"\",\"price\":-1}"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.name").exists());
     mvc.perform(post("/api/orders").with(user(41)).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"items\":[{\"itemId\":1,\"quantity\":0}]}"))
             .andExpect(status().isBadRequest());

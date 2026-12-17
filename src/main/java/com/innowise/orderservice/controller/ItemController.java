@@ -37,19 +37,19 @@ public class ItemController {
   }
 
   @GetMapping("/{id}")
-  public ItemResponse findById(@PathVariable @Positive long id) {
-    return items.findById(id);
+  public ResponseEntity<ItemResponse> findById(@PathVariable @Positive long id) {
+    return ResponseEntity.ok(items.findById(id));
   }
 
   @GetMapping
-  public Page<ItemResponse> findAll(@PageableDefault(size = 20, sort = "id") Pageable pageable) {
-    return items.findAll(pageable);
+  public ResponseEntity<Page<ItemResponse>> findAll(@PageableDefault(size = 20, sort = "id") Pageable pageable) {
+    return ResponseEntity.ok(items.findAll(pageable));
   }
 
   @PreAuthorize("hasRole('ADMIN')")
   @PutMapping("/{id}")
-  public ItemResponse update(@PathVariable @Positive long id, @Valid @RequestBody ItemRequest request) {
-    return items.update(id, request);
+  public ResponseEntity<ItemResponse> update(@PathVariable @Positive long id, @Valid @RequestBody ItemRequest request) {
+    return ResponseEntity.ok(items.update(id, request));
   }
 
   @PreAuthorize("hasRole('ADMIN')")
