@@ -87,8 +87,9 @@ class OrderServiceUnitTest {
 
   @Test
   void rejectsDuplicateItemsBeforeReadingTheCatalog() {
+    var order = request(new OrderLineRequest(2L, 1), new OrderLineRequest(2L, 3));
     assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.create(41, request(new OrderLineRequest(2L, 1), new OrderLineRequest(2L, 3))))
+            .isThrownBy(() -> service.create(41, order))
             .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     verifyNoInteractions(items, orders);
   }
@@ -96,8 +97,9 @@ class OrderServiceUnitTest {
   @Test
   void rejectsAReferenceToAMissingItem() {
     when(items.findAllById(any())).thenReturn(List.of());
+    var order = request(new OrderLineRequest(2L, 1));
     assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.create(41, request(new OrderLineRequest(2L, 1))))
+            .isThrownBy(() -> service.create(41, order))
             .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     verifyNoInteractions(orders);
   }
@@ -105,8 +107,9 @@ class OrderServiceUnitTest {
   @Test
   void rejectsAmountsThatExceedTheDatabasePrecision() {
     when(items.findAllById(any())).thenReturn(List.of(item("99999999999999999.99")));
+    var order = request(new OrderLineRequest(2L, 2));
     assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.create(41, request(new OrderLineRequest(2L, 2))))
+            .isThrownBy(() -> service.create(41, order))
             .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     verifyNoInteractions(orders);
   }
@@ -166,8 +169,10 @@ class OrderServiceUnitTest {
   @Test
   void rejectsReversedDateRangesBeforeQuerying() {
     var date = LocalDate.of(2025, 1, 1);
+    var endDate = date.minusDays(1);
+    var page = PageRequest.of(0, 10);
     assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.findAll(null, date, date.minusDays(1), null, PageRequest.of(0, 10)))
+            .isThrownBy(() -> service.findAll(null, date, endDate, null, page))
             .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     verifyNoInteractions(orders);
   }

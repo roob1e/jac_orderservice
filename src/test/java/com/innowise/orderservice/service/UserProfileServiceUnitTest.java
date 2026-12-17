@@ -88,7 +88,8 @@ class UserProfileServiceUnitTest {
 
   @Test
   void rejectsAnotherUsersProfileBeforeConsultingTheCache() {
-    assertThatThrownBy(() -> service.find(41, new OrderCaller(42, false), "test"))
+    var caller = new OrderCaller(42, false);
+    assertThatThrownBy(() -> service.find(41, caller, "test"))
             .isInstanceOf(AccessDeniedException.class);
     verifyNoInteractions(values, client);
   }
