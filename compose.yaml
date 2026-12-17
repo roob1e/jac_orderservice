@@ -25,5 +25,32 @@ services:
       timeout: 3s
       retries: 10
 
+  order-service:
+    build: .
+    profiles: ["app"]
+    ports:
+      - '8083:8083'
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWKS_URI: http://auth-service:8082/.well-known/jwks.json
+      USER_SERVICE_URL: http://user-service:8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+      - microservices
+
+networks:
+  microservices:
+    external: true
+
 volumes:
   order-db-data:
