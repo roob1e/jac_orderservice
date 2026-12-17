@@ -14,11 +14,15 @@ import com.innowise.orderservice.repository.OrderItemRepository;
 import com.innowise.orderservice.repository.OrderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +30,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -132,6 +138,57 @@ class OrderServiceUnitTest {
             .isThrownBy(() -> service.update(1, 41, false, edit))
             .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     verifyNoInteractions(items, orderItems);
+  }
+
+  @Test
+  void restrictsReadsToTheOwnerAndAdmins() {
+    Order order = Order.builder().id(1L).userId(41L).build();
+    when(orders.findById(1L)).thenReturn(Optional.of(order));
+
+    assertThat(service.findById(1, 41, false).id()).isEqualTo(1);
+    assertThat(service.findById(1, 42, true).userId()).isEqualTo(41);
+    assertThatExceptionOfType(AccessDeniedException.class)
+            .isThrownBy(() -> service.findById(1, 42, false));
+  }
+
+  @Test
+  void mapsTheRequestedPageOfOrders() {
+    var page = PageRequest.of(0, 10);
+    var date = LocalDate.of(2025, 1, 1);
+    Order order = Order.builder().id(1L).userId(41L).status(OrderStatus.PAID).build();
+    when(orders.findAll(org.mockito.ArgumentMatchers.<Specification<Order>>any(), eq(page)))
+            .thenReturn(new PageImpl<>(List.of(order), page, 1));
+
+    var result = service.findAll(41L, date, date, OrderStatus.PAID, page);
+    assertThat(result.getContent()).extracting(OrderResponse::id).containsExactly(1L);
+  }
+
+  @Test
+  void rejectsReversedDateRangesBeforeQuerying() {
+    var date = LocalDate.of(2025, 1, 1);
+    assertThatExceptionOfType(ResponseStatusException.class)
+            .isThrownBy(() -> service.findAll(null, date, date.minusDays(1), null, PageRequest.of(0, 10)))
+            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    verifyNoInteractions(orders);
+  }
+
+  @Test
+  void checksOwnershipBeforeDeletingTheLockedOrder() {
+    Order order = Order.builder().userId(41L).build();
+    when(orders.findForUpdate(1L)).thenReturn(Optional.of(order));
+    assertThatExceptionOfType(AccessDeniedException.class)
+            .isThrownBy(() -> service.delete(1, 42, false));
+    verify(orders, never()).delete(order);
+
+    service.delete(1, 41, false);
+    verify(orders).delete(order);
+  }
+
+  @Test
+  void reportsMissingOrders() {
+    assertThatExceptionOfType(ResponseStatusException.class)
+            .isThrownBy(() -> service.delete(1, 41, false))
+            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
   }
 
   private static OrderCreateRequest request(OrderLineRequest... items) {
