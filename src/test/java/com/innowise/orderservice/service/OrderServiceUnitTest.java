@@ -8,6 +8,10 @@ import com.innowise.orderservice.entity.Item;
 import com.innowise.orderservice.entity.Order;
 import com.innowise.orderservice.entity.OrderItem;
 import com.innowise.orderservice.entity.OrderStatus;
+import com.innowise.orderservice.exception.InvalidOrderException;
+import com.innowise.orderservice.exception.InvalidOrderStateException;
+import com.innowise.orderservice.exception.ItemNotFoundException;
+import com.innowise.orderservice.exception.OrderNotFoundException;
 import com.innowise.orderservice.mapper.OrderMapperImpl;
 import com.innowise.orderservice.repository.ItemRepository;
 import com.innowise.orderservice.repository.OrderItemRepository;
@@ -17,9 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -88,9 +90,8 @@ class OrderServiceUnitTest {
   @Test
   void rejectsDuplicateItemsBeforeReadingTheCatalog() {
     var order = request(new OrderLineRequest(2L, 1), new OrderLineRequest(2L, 3));
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.create(41, order))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    assertThatExceptionOfType(InvalidOrderException.class)
+            .isThrownBy(() -> service.create(41, order));
     verifyNoInteractions(items, orders);
   }
 
@@ -98,9 +99,8 @@ class OrderServiceUnitTest {
   void rejectsAReferenceToAMissingItem() {
     when(items.findAllById(any())).thenReturn(List.of());
     var order = request(new OrderLineRequest(2L, 1));
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.create(41, order))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    assertThatExceptionOfType(ItemNotFoundException.class)
+            .isThrownBy(() -> service.create(41, order));
     verifyNoInteractions(orders);
   }
 
@@ -108,9 +108,8 @@ class OrderServiceUnitTest {
   void rejectsAmountsThatExceedTheDatabasePrecision() {
     when(items.findAllById(any())).thenReturn(List.of(item("99999999999999999.99")));
     var order = request(new OrderLineRequest(2L, 2));
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.create(41, order))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    assertThatExceptionOfType(InvalidOrderException.class)
+            .isThrownBy(() -> service.create(41, order));
     verifyNoInteractions(orders);
   }
 
@@ -123,11 +122,11 @@ class OrderServiceUnitTest {
 
     assertThatExceptionOfType(AccessDeniedException.class)
             .isThrownBy(() -> service.update(1, 41, false, payment));
-    assertThatExceptionOfType(ResponseStatusException.class)
+    assertThatExceptionOfType(InvalidOrderStateException.class)
             .isThrownBy(() -> service.update(1, 1, true, shipment));
     assertThat(service.update(1, 1, true, payment).status()).isEqualTo(OrderStatus.PAID);
     assertThat(service.update(1, 1, true, shipment).status()).isEqualTo(OrderStatus.SHIPPED);
-    assertThatExceptionOfType(ResponseStatusException.class)
+    assertThatExceptionOfType(InvalidOrderStateException.class)
             .isThrownBy(() -> service.update(1, 1, true, payment));
   }
 
@@ -137,9 +136,8 @@ class OrderServiceUnitTest {
     when(orders.findForUpdate(1L)).thenReturn(Optional.of(order));
     var edit = new OrderUpdateRequest(OrderStatus.PAID, List.of(new OrderLineRequest(2L, 3)));
 
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.update(1, 41, false, edit))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    assertThatExceptionOfType(InvalidOrderStateException.class)
+            .isThrownBy(() -> service.update(1, 41, false, edit));
     verifyNoInteractions(items, orderItems);
   }
 
@@ -171,9 +169,8 @@ class OrderServiceUnitTest {
     var date = LocalDate.of(2025, 1, 1);
     var endDate = date.minusDays(1);
     var page = PageRequest.of(0, 10);
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.findAll(null, date, endDate, null, page))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    assertThatExceptionOfType(InvalidOrderException.class)
+            .isThrownBy(() -> service.findAll(null, date, endDate, null, page));
     verifyNoInteractions(orders);
   }
 
@@ -191,9 +188,8 @@ class OrderServiceUnitTest {
 
   @Test
   void reportsMissingOrders() {
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.delete(1, 41, false))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    assertThatExceptionOfType(OrderNotFoundException.class)
+            .isThrownBy(() -> service.delete(1, 41, false));
   }
 
   private static OrderCreateRequest request(OrderLineRequest... items) {

@@ -171,7 +171,10 @@ class OrderApiIntegrationTest {
             .andExpect(jsonPath("$.totalPrice").value(60.0));
     assertThat(jdbc.queryForObject("SELECT count(*) FROM order_items WHERE order_id = ?", Long.class, orderId))
             .isEqualTo(1L);
-    mvc.perform(delete("/api/items/{id}", itemId).with(ADMIN)).andExpect(status().isConflict());
+    mvc.perform(delete("/api/items/{id}", itemId).with(ADMIN))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.message").value("Item with id " + itemId + " is referenced by an order"));
   }
 
   @Test
@@ -251,19 +254,32 @@ class OrderApiIntegrationTest {
     mvc.perform(post("/api/items").with(SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN"))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\":\"Book\",\"price\":1}"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.message").value("Access denied"));
+  }
+
+  @Test
+  void reportsMalformedJsonAsAnApiError() throws Exception {
+    mvc.perform(post("/api/items").with(ADMIN).contentType(MediaType.APPLICATION_JSON).content("{"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("Malformed request body"))
+            .andExpect(jsonPath("$.path").value("/api/items"));
   }
 
   @Test
   void validatesRequestsAndEnforcesCatalogPermissions() throws Exception {
-    mvc.perform(get("/api/items")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/items")).andExpect(status().isUnauthorized())
+            .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+            .andExpect(jsonPath("$.status").value(401))
+            .andExpect(jsonPath("$.message").value("Authentication required"));
     mvc.perform(post("/api/items").with(user(41)).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\":\"Book\",\"price\":1}"))
             .andExpect(status().isForbidden());
     mvc.perform(post("/api/items").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\":\"\",\"price\":-1}"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.name").exists());
+            .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("name:")));
     mvc.perform(post("/api/orders").with(user(41)).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"items\":[{\"itemId\":1,\"quantity\":0}]}"))
             .andExpect(status().isBadRequest());
@@ -274,7 +290,12 @@ class OrderApiIntegrationTest {
     mvc.perform(get("/api/items/{id}", id).with(user(41))).andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Book"));
     mvc.perform(delete("/api/items/{id}", id).with(ADMIN)).andExpect(status().isNoContent());
-    mvc.perform(get("/api/items/{id}", id).with(user(41))).andExpect(status().isNotFound());
+    mvc.perform(get("/api/items/{id}", id).with(user(41))).andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.timestamp").exists())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.error").value("Not Found"))
+            .andExpect(jsonPath("$.message").value("Item with id " + id + " not found"))
+            .andExpect(jsonPath("$.path").value("/api/items/" + id));
   }
 
   @Test

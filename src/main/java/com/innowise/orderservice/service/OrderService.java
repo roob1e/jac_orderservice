@@ -8,6 +8,10 @@ import com.innowise.orderservice.entity.Item;
 import com.innowise.orderservice.entity.Order;
 import com.innowise.orderservice.entity.OrderItem;
 import com.innowise.orderservice.entity.OrderStatus;
+import com.innowise.orderservice.exception.InvalidOrderException;
+import com.innowise.orderservice.exception.InvalidOrderStateException;
+import com.innowise.orderservice.exception.ItemNotFoundException;
+import com.innowise.orderservice.exception.OrderNotFoundException;
 import com.innowise.orderservice.mapper.OrderMapper;
 import com.innowise.orderservice.repository.ItemRepository;
 import com.innowise.orderservice.repository.OrderItemRepository;
@@ -16,11 +20,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -48,7 +50,7 @@ public class OrderService {
 
   @Transactional(readOnly = true)
   public OrderResponse findById(long id, long callerId, boolean administrator) {
-    Order order = orders.findById(id).orElseThrow(OrderService::orderNotFound);
+    Order order = orders.findById(id).orElseThrow(() -> new OrderNotFoundException(id));
     checkOwnership(order.getUserId(), callerId, administrator);
     return mapper.toResponse(order);
   }
@@ -57,7 +59,7 @@ public class OrderService {
   public Page<OrderResponse> findAll(Long userId, LocalDate startDate, LocalDate endDate, OrderStatus status,
                                      Pageable pageable) {
     if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate must be on or before endDate");
+      throw new InvalidOrderException("startDate must be on or before endDate");
     }
     Specification<Order> filters = Specification.unrestricted();
     if (userId != null) {
@@ -78,7 +80,7 @@ public class OrderService {
   }
 
   public OrderResponse update(long id, long callerId, boolean administrator, OrderUpdateRequest request) {
-    Order order = orders.findForUpdate(id).orElseThrow(OrderService::orderNotFound);
+    Order order = orders.findForUpdate(id).orElseThrow(() -> new OrderNotFoundException(id));
     checkOwnership(order.getUserId(), callerId, administrator);
     OrderStatus current = order.getStatus();
     if (current != request.status()) {
@@ -86,12 +88,12 @@ public class OrderService {
         throw new AccessDeniedException("Only administrators can change order status");
       }
       if (!current.canTransitionTo(request.status())) {
-        throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid order status transition");
+        throw new InvalidOrderStateException("Invalid order status transition");
       }
     }
     if (request.items() != null) {
       if (current != OrderStatus.CREATED) {
-        throw new ResponseStatusException(HttpStatus.CONFLICT, "Paid orders cannot be edited");
+        throw new InvalidOrderStateException("Paid orders cannot be edited");
       }
       replaceItems(order, request.items());
     }
@@ -101,7 +103,7 @@ public class OrderService {
   }
 
   public void delete(long id, long callerId, boolean administrator) {
-    Order order = orders.findForUpdate(id).orElseThrow(OrderService::orderNotFound);
+    Order order = orders.findForUpdate(id).orElseThrow(() -> new OrderNotFoundException(id));
     checkOwnership(order.getUserId(), callerId, administrator);
     orders.delete(order);
   }
@@ -110,7 +112,7 @@ public class OrderService {
     Map<Long, Integer> quantities = new LinkedHashMap<>();
     for (OrderLineRequest request : requests) {
       if (quantities.putIfAbsent(request.itemId(), request.quantity()) != null) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate item id: " + request.itemId());
+        throw new InvalidOrderException("Duplicate item id: " + request.itemId());
       }
     }
     Map<Long, Item> catalog = items.findAllById(quantities.keySet()).stream()
@@ -121,7 +123,7 @@ public class OrderService {
     List<OrderItem> replacement = quantities.entrySet().stream().map(line -> {
       Item item = catalog.get(line.getKey());
       if (item == null) {
-        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found: " + line.getKey());
+        throw new ItemNotFoundException(line.getKey());
       }
       return OrderItem.builder().order(order).item(item).quantity(line.getValue())
               .unitPrice(previousPrices.getOrDefault(line.getKey(), item.getPrice())).build();
@@ -130,7 +132,7 @@ public class OrderService {
             .map(line -> line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity())))
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     if (total.precision() - total.scale() > 17) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Order total exceeds the supported amount");
+      throw new InvalidOrderException("Order total exceeds the supported amount");
     }
     orderItems.deleteAll(order.getOrderItems());
     order.getOrderItems().clear();
@@ -142,9 +144,5 @@ public class OrderService {
     if (!administrator && userId != callerId) {
       throw new AccessDeniedException("Order belongs to another user");
     }
-  }
-
-  private static ResponseStatusException orderNotFound() {
-    return new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
   }
 }

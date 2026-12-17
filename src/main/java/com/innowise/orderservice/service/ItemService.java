@@ -3,16 +3,16 @@ package com.innowise.orderservice.service;
 import com.innowise.orderservice.dto.ItemRequest;
 import com.innowise.orderservice.dto.ItemResponse;
 import com.innowise.orderservice.entity.Item;
+import com.innowise.orderservice.exception.ItemInUseException;
+import com.innowise.orderservice.exception.ItemNotFoundException;
 import com.innowise.orderservice.mapper.OrderMapper;
 import com.innowise.orderservice.repository.ItemRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -49,12 +49,12 @@ public class ItemService {
     try {
       repository.flush();
     } catch (DataIntegrityViolationException e) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Item is referenced by an order", e);
+      throw new ItemInUseException(id, e);
     }
   }
 
   private Item getItem(long id) {
     return repository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+            .orElseThrow(() -> new ItemNotFoundException(id));
   }
 }

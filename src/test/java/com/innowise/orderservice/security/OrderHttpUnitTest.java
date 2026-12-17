@@ -36,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {OrderController.class, ItemController.class})
-@ContextConfiguration(classes = {OrderController.class, ItemController.class, SecurityConfig.class})
+@ContextConfiguration(classes = {OrderController.class, ItemController.class, SecurityConfig.class,
+        ApiErrorResponseWriter.class, ApiErrorAccessDeniedHandler.class, ApiErrorAuthenticationEntryPoint.class})
 class OrderHttpUnitTest {
   private static final Instant CREATED_AT = Instant.parse("2026-12-01T12:00:00Z");
   private static final String ITEM_REQUEST = """

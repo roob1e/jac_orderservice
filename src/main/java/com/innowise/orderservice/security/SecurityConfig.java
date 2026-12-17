@@ -1,5 +1,6 @@
 package com.innowise.orderservice.security;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +21,11 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableMethodSecurity
+@RequiredArgsConstructor
 class SecurityConfig {
+  private final ApiErrorAuthenticationEntryPoint authenticationEntryPoint;
+  private final ApiErrorAccessDeniedHandler accessDeniedHandler;
+
   @Bean
   SecurityFilterChain orderSecurity(HttpSecurity http) {
     JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
@@ -33,7 +38,13 @@ class SecurityConfig {
             .authorizeHttpRequests(requests -> requests
                     .requestMatchers("/api/items/**", "/api/orders/**").hasAnyRole("USER", "ADMIN")
                     .anyRequest().denyAll())
-            .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
+            .exceptionHandling(errors -> errors
+                    .authenticationEntryPoint(authenticationEntryPoint)
+                    .accessDeniedHandler(accessDeniedHandler))
+            .oauth2ResourceServer(resource -> resource
+                    .authenticationEntryPoint(authenticationEntryPoint)
+                    .accessDeniedHandler(accessDeniedHandler)
+                    .jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
   }
 

@@ -2,14 +2,14 @@ package com.innowise.orderservice.service;
 
 import com.innowise.orderservice.dto.ItemRequest;
 import com.innowise.orderservice.entity.Item;
+import com.innowise.orderservice.exception.ItemInUseException;
+import com.innowise.orderservice.exception.ItemNotFoundException;
 import com.innowise.orderservice.mapper.OrderMapperImpl;
 import com.innowise.orderservice.repository.ItemRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -70,15 +70,13 @@ class ItemServiceUnitTest {
   void reportsAConflictWhenAnOrderReferencesTheItem() {
     when(items.findById(2L)).thenReturn(Optional.of(book));
     doThrow(new DataIntegrityViolationException("foreign key")).when(items).flush();
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.delete(2))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    assertThatExceptionOfType(ItemInUseException.class)
+            .isThrownBy(() -> service.delete(2));
   }
 
   @Test
   void reportsMissingItems() {
-    assertThatExceptionOfType(ResponseStatusException.class)
-            .isThrownBy(() -> service.findById(99))
-            .satisfies(error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    assertThatExceptionOfType(ItemNotFoundException.class)
+            .isThrownBy(() -> service.findById(99));
   }
 }
