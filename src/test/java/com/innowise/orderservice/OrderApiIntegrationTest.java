@@ -25,6 +25,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
@@ -243,6 +244,14 @@ class OrderApiIntegrationTest {
             .andExpect(jsonPath("$.id").value(id))
             .andExpect(jsonPath("$.user").isEmpty());
     assertThat(profileCalls()).isEqualTo(2);
+  }
+
+  @Test
+  void rejectsWritesWithoutCsrfWhenAuthenticationHasNoBearerHeader() throws Exception {
+    mvc.perform(post("/api/items").with(SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"Book\",\"price\":1}"))
+            .andExpect(status().isForbidden());
   }
 
   @Test
