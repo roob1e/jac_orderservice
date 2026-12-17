@@ -28,6 +28,8 @@
     </scm>
     <properties>
         <java.version>21</java.version>
+        <coverage.element>BUNDLE</coverage.element>
+        <coverage.include>*</coverage.include>
         <spring-cloud.version>2026.0.0</spring-cloud.version>
         <mapstruct.version>1.6.3</mapstruct.version>
     </properties>
@@ -221,7 +223,10 @@
                         <configuration>
                             <rules>
                                 <rule>
-                                    <element>BUNDLE</element>
+                                    <element>${coverage.element}</element>
+                                    <includes>
+                                        <include>${coverage.include}</include>
+                                    </includes>
                                     <limits>
                                         <limit>
                                             <counter>LINE</counter>
@@ -238,4 +243,16 @@
         </plugins>
     </build>
 
+    <profiles>
+        <!-- Spring Test requires JUnit 6. The service tests also run independently on JUnit 5. -->
+        <profile>
+            <id>service-tests</id>
+            <properties>
+                <junit-jupiter.version>5.13.2</junit-jupiter.version>
+                <test>com.innowise.orderservice.service.*UnitTest</test>
+                <coverage.element>PACKAGE</coverage.element>
+                <coverage.include>com.innowise.orderservice.service</coverage.include>
+            </properties>
+        </profile>
+    </profiles>
 </project>

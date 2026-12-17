@@ -24,8 +24,11 @@ jobs:
           java-version: 21
           cache: maven
 
+      - name: Check service coverage with JUnit 5
+        run: ./mvnw -B -Pservice-tests clean verify
+
       - name: Build, test and verify coverage
-        run: ./mvnw -B verify
+        run: ./mvnw -B clean verify
 
       - name: Upload verification reports
         if: always()
