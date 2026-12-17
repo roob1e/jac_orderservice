@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -105,11 +106,12 @@ class OrderApiIntegrationTest {
             200, """
             {"id":41,"name":"Ivan","surname":"Petrov","email":"ivan@example.test","active":true}
             """);
-    wireMockStub("/api/users/me", "user-90", 503, "{}");
+    wireMockStub("/api/users/me", "user-90", 500, "{}");
   }
 
   @BeforeEach
   void cleanData() {
+    wireMockAdmin().delete().uri("/requests").retrieve().toBodilessEntity();
     jdbc.execute("TRUNCATE order_items, orders, items RESTART IDENTITY");
     redis.delete(List.of("order-service:user-profile:41", "order-service:user-profile:90"));
   }
@@ -129,6 +131,12 @@ class OrderApiIntegrationTest {
             .andExpect(jsonPath("$.items[0].unitPrice").value(12.50))
             .andExpect(jsonPath("$.totalPrice").value(37.50));
     assertThat(redis.opsForValue().get("order-service:user-profile:41")).contains("Ivan");
+    assertThat(profileCalls()).isOne();
+
+    mvc.perform(get("/api/orders/{id}", orderId).with(user(41)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.name").value("Ivan"));
+    assertThat(profileCalls()).isOne();
   }
 
   @Test
@@ -215,6 +223,7 @@ class OrderApiIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.id").value(id))
             .andExpect(jsonPath("$.user").isEmpty());
+    assertThat(profileCalls()).isOne();
     assertThat(redis.hasKey("order-service:user-profile:90")).isFalse();
   }
 
@@ -279,11 +288,23 @@ class OrderApiIntegrationTest {
     return "http://%s:%d".formatted(WIREMOCK.getHost(), WIREMOCK.getFirstMappedPort());
   }
 
+  private static RestClient wireMockAdmin() {
+    return RestClient.builder().baseUrl(wireMockUrl() + "/__admin")
+            .requestFactory(new SimpleClientHttpRequestFactory()).build();
+  }
+
+  private static int profileCalls() {
+    record RequestCount(int count) {}
+    return wireMockAdmin().post().uri("/requests/count")
+            .body(Map.of("method", "GET", "urlPath", "/api/users/me"))
+            .retrieve().body(RequestCount.class).count();
+  }
+
   private static void wireMockStub(String path, String token, int statusCode, String body) {
     Map<String, Object> request = token == null ? Map.of("method", "GET", "urlPath", path)
             : Map.of("method", "GET", "urlPath", path,
                     "headers", Map.of(HttpHeaders.AUTHORIZATION, Map.of("equalTo", "Bearer " + token)));
-    RestClient.create(wireMockUrl()).post().uri("/__admin/mappings").contentType(MediaType.APPLICATION_JSON)
+    wireMockAdmin().post().uri("/mappings").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("request", request, "response", Map.of("status", statusCode, "body", body,
                     "headers", Map.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))))
             .retrieve().toBodilessEntity();
