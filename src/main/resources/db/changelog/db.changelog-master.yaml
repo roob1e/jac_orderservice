@@ -8,3 +8,6 @@ databaseChangeLog:
   - include:
       relativeToChangelogFile: true
       file: changes/003-create-order-items-table.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: changes/004-order-line-prices.sql
