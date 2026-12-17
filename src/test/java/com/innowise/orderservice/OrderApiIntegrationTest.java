@@ -153,10 +153,10 @@ class OrderApiIntegrationTest {
 
     mvc.perform(put("/api/orders/{id}", orderId).with(user(41)).contentType(MediaType.APPLICATION_JSON)
                     .content("""
-                            {"status":"SHIPPED","items":[{"itemId":%d,"quantity":3}]}
+                            {"status":"CREATED","items":[{"itemId":%d,"quantity":3}]}
                             """.formatted(itemId)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("SHIPPED"))
+            .andExpect(jsonPath("$.status").value("CREATED"))
             .andExpect(jsonPath("$.items[0].unitPrice").value(20.0))
             .andExpect(jsonPath("$.totalPrice").value(60.0));
     assertThat(jdbc.queryForObject("SELECT count(*) FROM order_items WHERE order_id = ?", Long.class, orderId))

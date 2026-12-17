@@ -80,7 +80,19 @@ public class OrderService {
   public OrderResponse update(long id, long callerId, boolean administrator, OrderUpdateRequest request) {
     Order order = orders.findForUpdate(id).orElseThrow(OrderService::orderNotFound);
     checkOwnership(order.getUserId(), callerId, administrator);
+    OrderStatus current = order.getStatus();
+    if (current != request.status()) {
+      if (!administrator) {
+        throw new AccessDeniedException("Only administrators can change order status");
+      }
+      if (!current.canTransitionTo(request.status())) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid order status transition");
+      }
+    }
     if (request.items() != null) {
+      if (current != OrderStatus.CREATED) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Paid orders cannot be edited");
+      }
       replaceItems(order, request.items());
     }
     order.setStatus(request.status());
